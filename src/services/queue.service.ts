@@ -11,13 +11,15 @@ import { logger } from '../middleware/logger'
 
 // ── Configuración Redis ────────────────────────────────────
 
+const REDIS_URL = env.REDIS_URL || 'redis://127.0.0.1:6379'
+
+// Mask credentials from URL for safe logging: redis://user:pass@host:port → redis://*:*@host:port
+function maskRedisUrl(url: string): string {
+  return url.replace(/^(rediss?:\/\/)[^:@]+:[^@]+@/, '$1*:*@')
+}
+
 const REDIS_OPTS = {
-  redis: {
-    host:        (env.REDIS_URL || 'redis://127.0.0.1:6379').replace(/^redis:\/\//, '').split(':')[0] || '127.0.0.1',
-    port:        parseInt((env.REDIS_URL || 'redis://127.0.0.1:6379').split(':').pop() || '6379'),
-    maxRetriesPerRequest: 3,
-    enableReadyCheck:     false,
-  },
+  redis: REDIS_URL,
   defaultJobOptions: {
     attempts:    3,
     backoff:     { type: 'exponential', delay: 5_000 },
@@ -141,7 +143,7 @@ export async function initQueue(): Promise<void> {
 
   initialized = true
   logger.info({
-    redis: `${REDIS_OPTS.redis.host}:${REDIS_OPTS.redis.port}`,
+    redis: maskRedisUrl(REDIS_URL),
     queues: ['rodaid:cit:validar', 'rodaid:cit:finalizar', 'rodaid:notif', 'rodaid:cit:expirar'],
   }, '✓ Bull/Redis iniciado · 4 colas · workers registrados')
 }
@@ -220,7 +222,7 @@ export async function queueStats() {
     })
   )
 
-  return { status: 'operativa', redis: `${REDIS_OPTS.redis.host}:${REDIS_OPTS.redis.port}`, queues: stats }
+  return { status: 'operativa', redis: maskRedisUrl(REDIS_URL), queues: stats }
 }
 
 // Limpiar trabajos fallidos manualmente
